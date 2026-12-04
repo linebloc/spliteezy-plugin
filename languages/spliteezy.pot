@@ -1529,3 +1529,35 @@ msgstr ""
 #: assets/js/variant-editor.js:41
 msgid "Spliteezy Dashboard"
 msgstr ""
+
+#: src/Admin/TestShortcuts.php:154
+msgid "View A/B test"
+msgstr ""
+
+#: src/Admin/TestShortcuts.php:165
+msgid "A/B test this page"
+msgstr ""
+
+#: assets/js/editor-panel.js:20
+msgid "A/B testing"
+msgstr ""
+
+#: assets/js/editor-panel.js:22
+msgid "An A/B test is running on this page. Edits you save here change the original that visitors are compared against."
+msgstr ""
+
+#: assets/js/editor-panel.js:23
+msgid "Try a different version of this page on part of your visitors and see which one converts better."
+msgstr ""
+
+#: assets/js/dashboard.js:49
+msgid "Purchase"
+msgstr ""
+
+#: assets/js/dashboard.js:49
+msgid "Places a WooCommerce order"
+msgstr ""
+
+#: assets/js/dashboard.js:49
+msgid "Counts a conversion when a visitor who saw this test places a WooCommerce order. For a product test, only orders containing that product count. Recorded on your server, so it works with any payment gateway and needs no thank-you page."
+msgstr ""

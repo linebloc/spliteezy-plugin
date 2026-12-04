@@ -1531,3 +1531,35 @@ msgstr "Não conseguimos determinar um vencedor"
 #, js-format
 msgid "%1$s is winning — the change tested worse, so keep the original page. %2$s%% conv. rate at %3$s%% confidence."
 msgstr "%1$s está vencendo — a alteração teve desempenho pior, então mantenha a página original. Taxa de conversão de %2$s%% com %3$s%% de confiança."
+
+#: src/Admin/TestShortcuts.php:154
+msgid "View A/B test"
+msgstr "Ver teste A/B"
+
+#: src/Admin/TestShortcuts.php:165
+msgid "A/B test this page"
+msgstr "Fazer teste A/B desta página"
+
+#: assets/js/editor-panel.js:20
+msgid "A/B testing"
+msgstr "Testes A/B"
+
+#: assets/js/editor-panel.js:22
+msgid "An A/B test is running on this page. Edits you save here change the original that visitors are compared against."
+msgstr "Há um teste A/B em andamento nesta página. As edições que você salvar aqui alteram o original com o qual os visitantes são comparados."
+
+#: assets/js/editor-panel.js:23
+msgid "Try a different version of this page on part of your visitors and see which one converts better."
+msgstr "Teste uma versão diferente desta página com parte dos seus visitantes e veja qual converte melhor."
+
+#: assets/js/dashboard.js:49
+msgid "Purchase"
+msgstr "Compra"
+
+#: assets/js/dashboard.js:49
+msgid "Places a WooCommerce order"
+msgstr "Faz um pedido no WooCommerce"
+
+#: assets/js/dashboard.js:49
+msgid "Counts a conversion when a visitor who saw this test places a WooCommerce order. For a product test, only orders containing that product count. Recorded on your server, so it works with any payment gateway and needs no thank-you page."
+msgstr "Conta uma conversão quando um visitante que viu este teste faz um pedido no WooCommerce. Em um teste de produto, só contam os pedidos que contêm esse produto. É registrada no seu servidor, então funciona com qualquer gateway de pagamento e dispensa página de agradecimento."
