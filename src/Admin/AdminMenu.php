@@ -2,6 +2,7 @@
 
 namespace Spliteezy\Admin;
 
+use Spliteezy\Core\DeliveryCheck;
 use Spliteezy\Core\Options;
 
 defined('ABSPATH') || exit;
@@ -13,6 +14,7 @@ class AdminMenu
         add_action('admin_menu', [$this, 'add_menu']);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_assets']);
         add_action('admin_notices', [$this, 'render_update_notice']);
+        add_action('admin_notices', [$this, 'render_stale_cache_notice']);
     }
 
     public function add_menu(): void
@@ -114,6 +116,38 @@ class AdminMenu
                 $notice['latest_version']
             ))
             .' <a href="'.esc_url(admin_url('plugins.php')).'">'.esc_html__('Update now', 'spliteezy').'</a>'
+            .'</p></div>';
+    }
+
+    /**
+     * Warns when a cache Spliteezy cannot clear is still serving a tested
+     * page as it was before the last test change.
+     */
+    public function render_stale_cache_notice(): void
+    {
+        $screen = get_current_screen();
+
+        if (! $screen || strpos($screen->id, 'spliteezy') === false) {
+            return;
+        }
+
+        $titles = [];
+
+        foreach (DeliveryCheck::stale_post_ids() as $post_id) {
+            $title = get_the_title($post_id);
+            $titles[] = $title !== '' ? $title : '#'.$post_id;
+        }
+
+        if (empty($titles)) {
+            return;
+        }
+
+        echo '<div class="notice notice-warning"><p>'
+            .esc_html(sprintf(
+                /* translators: %s: comma-separated list of page titles. */
+                __('Visitors are still getting an older cached copy of: %s. A cache Spliteezy cannot clear (a CDN or your host\'s page cache) is serving the page as it was before the last test change, so the test is not running correctly there. Clear that cache once; this message goes away within an hour after you do.', 'spliteezy'),
+                implode(', ', $titles)
+            ))
             .'</p></div>';
     }
 

@@ -76,10 +76,15 @@ Yes. Variants are real WordPress posts, so they work with any builder that edits
 Yes — and you can choose how, under **Spliteezy → Settings → Delivery Mode**:
 
 * **Server-side (default)** — pages with a running test are automatically excluded from full-page caching (WP Rocket, W3 Total Cache, WP Super Cache, LiteSpeed Cache, WP Fastest Cache, SiteGround Optimizer, Cache Enabler, Breeze, WP-Optimize, and host caches like WP Engine and Kinsta). Every visitor gets their variant with zero flicker; every other page stays cached as usual. On NitroPack, Spliteezy registers tested URLs with NitroPack's exclusion list automatically.
-* **Cache per variant** — tested pages stay cached, with one cached copy per variant. Full variant coverage like server-side, and it works with any page cache or host.
+* **Cache per variant** — tested pages stay cached. Full variant coverage like server-side, and it works with any page cache or host. Each variant is served from its own URL parameter (`eezy_v`), so its copy is cached wherever the cache stores URLs with query strings (WP Super Cache, SiteGround Optimizer, and most CDN and host caches; WP Rocket and WP-Optimize are set up to cache it automatically). W3 Total Cache, Breeze, Cache Enabler and WP Fastest Cache skip query-string URLs by default: the test still runs correctly there, but visitors assigned to a variant get an uncached page. To cache it, add `eezy_v` to **Cache Query Strings** in Breeze, or turn on **Cache URIs with query string variables** in W3 Total Cache (Disk: Basic or a memory cache; not Disk: Enhanced). Do not add `eezy_v` to W3 Total Cache's *Accepted query strings*, which treats every value as the same page. Cache Enabler has no per-value copies, so variant visitors stay uncached there.
 * **Cache-safe** — the cached page embeds every variant and a tiny script assigns the visitor instantly in the browser, using the same deterministic algorithm as the server. In this mode only content inside the post content can vary.
 
 Whichever mode you choose, Spliteezy purges affected pages from the cache automatically when a test starts, ends, or a variant is edited.
+
+Two things Spliteezy cannot do for you:
+
+* **Caches it has no way to reach.** A CDN or reverse proxy that stores your HTML and offers WordPress no purge hook (Cloudflare "Cache Everything" without the Cloudflare plugin, a custom Varnish) keeps serving its stored copy until it expires. Purge the tested page there when you start or end a test. Spliteezy checks the page about a minute after every test change and shows a warning on its admin pages if visitors are still getting the older copy. Cloudflare's default setup does not cache HTML and needs nothing.
+* **Proxies that strip cookies.** Server-side mode recognises a returning visitor by the `spliteezy_vid` cookie. If your proxy removes cookies before the request reaches WordPress, use Cache per variant or Cache-safe instead; both assign in the browser and are unaffected.
 
 = Will running tests affect my SEO? =
 

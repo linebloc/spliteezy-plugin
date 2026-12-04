@@ -3,6 +3,7 @@
 namespace Spliteezy\Api;
 
 use Spliteezy\Core\CacheCompat;
+use Spliteezy\Core\DeliveryCheck;
 use Spliteezy\Core\Options;
 use Spliteezy\Core\VaryRenderer;
 use Spliteezy\PostTypes\VariantPostType;
@@ -207,6 +208,7 @@ class Manifest
 
         if (! empty($vary_cookies) || ! empty($previous_vary)) {
             CacheCompat::refresh_wp_rocket_config();
+            CacheCompat::refresh_wp_optimize_config();
         }
 
         update_option(self::STATE_OPTION, [
@@ -215,6 +217,8 @@ class Manifest
             'excluded_targets' => $excluded_targets,
             'vary_cookies' => array_keys($vary_cookies),
         ], false);
+
+        DeliveryCheck::schedule(array_merge($previous_targets, $targets));
     }
 
     /**
@@ -227,6 +231,33 @@ class Manifest
         delete_transient(self::TRANSIENT_KEY);
         delete_transient(self::REFRESH_LOCK);
         self::$resolved = null;
+    }
+
+    /**
+     * Flush and refetch in the same request, so the page-cache purge that a
+     * changed manifest triggers happens now. A bare flush() leaves the purge
+     * to the next request that reads the manifest — and on a site whose
+     * pages are all served from cache, that request may not come for hours,
+     * which leaves a started test not running or an ended one still live.
+     */
+    public static function refresh(): void
+    {
+        self::flush();
+        self::get();
+    }
+
+    /**
+     * Scheduled refresh. Tests also change without the plugin being told —
+     * the app ends them automatically, starts scheduled ones, and pauses a
+     * site over its plan limit — and only a request that reaches PHP reads
+     * the manifest. With every tested page cached (cache-per-variant and
+     * cache-safe delivery) nothing may reach it, so the cron asks instead.
+     */
+    public static function refresh_from_cron(): void
+    {
+        if (Options::is_configured()) {
+            self::get();
+        }
     }
 
     /**

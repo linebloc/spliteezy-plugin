@@ -54,6 +54,7 @@ final class Plugin
         });
 
         add_action('spliteezy_flush_event_buffer', [EventBuffer::class, 'flush']);
+        add_action('spliteezy_refresh_manifest', [Manifest::class, 'refresh_from_cron']);
 
         // Self-heals installs that upgraded into this without reactivating.
         add_action('init', static function (): void {
@@ -61,6 +62,10 @@ final class Plugin
 
             if (! wp_next_scheduled('spliteezy_flush_event_buffer')) {
                 wp_schedule_event(time() + 300, 'spliteezy_five_minutes', 'spliteezy_flush_event_buffer');
+            }
+
+            if (! wp_next_scheduled('spliteezy_refresh_manifest')) {
+                wp_schedule_event(time() + 300, 'spliteezy_five_minutes', 'spliteezy_refresh_manifest');
             }
         });
 
@@ -80,6 +85,9 @@ final class Plugin
         // Vary-mode cache registrations (assignment cookies + variant URL
         // parameter).
         CacheCompat::register_vary_hooks();
+
+        // Checks that tested pages are not being served from an older copy.
+        DeliveryCheck::register();
 
         // Admin UI.
         if (is_admin()) {

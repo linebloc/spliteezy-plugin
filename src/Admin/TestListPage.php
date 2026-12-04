@@ -24,7 +24,7 @@ class TestListPage
             wp_send_json_error(null, 403);
         }
 
-        Manifest::flush();
+        Manifest::refresh();
         wp_send_json_success();
     }
 

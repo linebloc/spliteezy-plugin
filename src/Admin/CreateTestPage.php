@@ -195,7 +195,7 @@ class CreateTestPage
             Options::update(['enabled_post_types' => $enabled_types]);
         }
 
-        Manifest::flush();
+        Manifest::refresh();
 
         wp_send_json_success([
             'test_id' => $test_id,

@@ -340,8 +340,8 @@ class SettingsPage
         // Sync WP role capabilities to match saved permissions.
         Options::sync_role_caps();
 
-        // Flush manifest so next page load fetches fresh data.
-        Manifest::flush();
+        // Refetch now so a delivery-mode change resyncs the page caches at once.
+        Manifest::refresh();
 
         wp_safe_redirect(
             add_query_arg(

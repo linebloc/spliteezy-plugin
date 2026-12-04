@@ -99,7 +99,7 @@ class TestDetailPage
             $ok = $client->delete_test($test_id);
 
             if ($ok) {
-                Manifest::flush();
+                Manifest::refresh();
                 wp_send_json_success(['action' => 'deleted']);
             }
 
@@ -131,7 +131,7 @@ class TestDetailPage
             $ok = $client->update_test($test_id, $payload);
 
             if ($ok) {
-                Manifest::flush();
+                Manifest::refresh();
                 wp_send_json_success(['action' => 'update']);
             }
 
@@ -159,7 +159,7 @@ class TestDetailPage
 
         if ($ok) {
             $this->sync_variant_post_status($test_id, $new_status);
-            Manifest::flush();
+            Manifest::refresh();
             wp_send_json_success(['action' => $action]);
         } else {
             $error = $client->last_error();
@@ -240,7 +240,7 @@ class TestDetailPage
 
         update_post_meta($clone_id, '_spliteezy_test_id', $new_test_id);
         update_post_meta($clone_id, '_spliteezy_test_status', 'draft');
-        Manifest::flush();
+        Manifest::refresh();
 
         wp_send_json_success(['action' => 'clone', 'test_id' => $new_test_id]);
     }
@@ -364,7 +364,7 @@ class TestDetailPage
         BuilderCompat::forget_generated_output($original_id);
 
         wp_trash_post($variant_post_id);
-        Manifest::flush();
+        Manifest::refresh();
 
         wp_send_json_success(['action' => 'applied', 'original_id' => $original_id]);
     }

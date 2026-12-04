@@ -173,6 +173,56 @@ class CacheCompat
     }
 
     /**
+     * The `?eezy_v=N` addresses a tested page may have been cached under.
+     * A fixed range, because a purge also runs after the test has left the
+     * manifest and its variant count is no longer known.
+     *
+     * @return array<int, string>
+     */
+    private static function variant_urls(int $post_id): array
+    {
+        $permalink = get_permalink($post_id);
+
+        if (! $permalink) {
+            return [];
+        }
+
+        $urls = [];
+
+        for ($index = 0; $index < 10; $index++) {
+            $urls[] = add_query_arg(VaryRenderer::URL_PARAM, $index, $permalink);
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Guard a `?eezy_v=N` render against caches that store a page by its
+     * path alone once a query string is allowed through. There the variant
+     * would be saved as the page itself and served to every visitor.
+     * Caches that key on the full URL are left alone: that copy is the
+     * point of vary mode.
+     */
+    public static function protect_param_render(): void
+    {
+        // Cache Enabler has no per-query-string copies at all.
+        add_filter('cache_enabler_bypass_cache', '__return_true');
+
+        // W3 Total Cache drops its "accepted query strings" from the key.
+        if (function_exists('w3tc_config') && ! defined('DONOTCACHEPAGE')) {
+            $accepted = (array) w3tc_config()->get_array('pgcache.accept.qs');
+
+            foreach ($accepted as $name) {
+                if (strpos((string) $name, VaryRenderer::URL_PARAM) === 0) {
+                    define('DONOTCACHEPAGE', true); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- shared cache-bypass constant, see bypass_page().
+
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
      * Flag the current request as uncacheable by every known full-page cache,
      * so the per-visitor swap on a tested page is never frozen into a cache.
      * NitroPack cannot be bypassed at request time — its drop-in serves cache
@@ -352,6 +402,24 @@ class CacheCompat
     }
 
     /**
+     * Rewrite WP-Optimize's cache config so it picks up the variant
+     * parameter registered through `wpo_cache_query_variables`. Its drop-in
+     * reads that list from the config file, before any plugin loads.
+     */
+    public static function refresh_wp_optimize_config(): void
+    {
+        if (! class_exists('WPO_Page_Cache') || ! method_exists('WPO_Page_Cache', 'instance')) {
+            return;
+        }
+
+        $page_cache = \WPO_Page_Cache::instance();
+
+        if (method_exists($page_cache, 'update_cache_config')) {
+            $page_cache->update_cache_config();
+        }
+    }
+
+    /**
      * Cache-plugin registrations for vary mode: assignment cookies and the
      * variant URL parameter. Registered on every request; the WP Rocket
      * filters only execute during its config generation, so the lazy
@@ -383,6 +451,17 @@ class CacheCompat
             }
 
             return $params;
+        });
+
+        // WP-Optimize keeps one copy per value of a registered parameter.
+        add_filter('wpo_cache_query_variables', static function ($variables) {
+            $variables = (array) $variables;
+
+            if (self::mode() === self::MODE_VARY) {
+                $variables[] = VaryRenderer::URL_PARAM;
+            }
+
+            return $variables;
         });
 
         add_action('admin_init', static function (): void {
@@ -443,6 +522,14 @@ class CacheCompat
         // W3 Total Cache.
         if (function_exists('w3tc_flush_post')) {
             w3tc_flush_post($post_id);
+
+            // With query-string caching on, each variant copy is its own
+            // entry and the post flush does not reach it.
+            if (function_exists('w3tc_flush_url') && function_exists('w3tc_config') && w3tc_config()->get_boolean('pgcache.cache.query')) {
+                foreach (self::variant_urls($post_id) as $url) {
+                    w3tc_flush_url($url);
+                }
+            }
         }
 
         // WP Super Cache.
@@ -474,9 +561,36 @@ class CacheCompat
             \WPO_Page_Cache::delete_single_post_cache($post_id);
         }
 
+        // Breeze. Its per-post purge leaves the homepage out, so a tested
+        // static front page needs the full clear.
+        if (defined('BREEZE_VERSION') && class_exists('Breeze_PurgeCache')) {
+            if ((int) get_option('page_on_front') === $post_id) {
+                do_action('breeze_clear_all_cache'); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 'breeze_clear_all_cache' is an action registered by Breeze for third-party integrations; the hook name is owned by Breeze and cannot be renamed.
+            } elseif (method_exists('Breeze_PurgeCache', 'factory') && method_exists('Breeze_PurgeCache', 'purge_post_cache')) {
+                // Variant copies (Breeze's "Cache Query Strings") are not in
+                // its URL list for the post; add them for this purge only.
+                $add_variant_urls = static function ($urls) use ($post_id) {
+                    return array_merge((array) $urls, self::variant_urls($post_id));
+                };
+
+                add_filter('breeze_collect_urls_for_cache_purge', $add_variant_urls);
+                \Breeze_PurgeCache::factory()->purge_post_cache($post_id);
+                remove_filter('breeze_collect_urls_for_cache_purge', $add_variant_urls);
+            }
+        }
+
         // NitroPack.
         if (function_exists('nitropack_sdk_purge')) {
             nitropack_sdk_purge(get_permalink($post_id) ?: '');
+        }
+
+        // Cloudflare's own plugin (APO / plugin-managed HTML caching). It
+        // reads its list of purge actions when its file loads, before this
+        // plugin exists, so the hook object is called directly.
+        $cloudflare = $GLOBALS['cloudflareHooks'] ?? null;
+
+        if (is_object($cloudflare) && method_exists($cloudflare, 'purgeCacheByRelevantURLs')) {
+            $cloudflare->purgeCacheByRelevantURLs($post_id);
         }
 
         // SpinupWP.

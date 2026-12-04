@@ -1412,6 +1412,12 @@ msgstr "Chance de vencer"
 msgid "A newer version of Spliteezy is available (v%s). Updating is recommended for the best tracking accuracy and performance."
 msgstr "Uma nova versão do Spliteezy está disponível (v%s). Recomendamos atualizar para ter a melhor precisão de rastreamento e desempenho."
 
+#. translators: %s: comma-separated list of page titles.
+#: src/Admin/AdminMenu.php:148
+#, php-format
+msgid "Visitors are still getting an older cached copy of: %s. A cache Spliteezy cannot clear (a CDN or your host's page cache) is serving the page as it was before the last test change, so the test is not running correctly there. Clear that cache once; this message goes away within an hour after you do."
+msgstr "Os visitantes ainda estão recebendo uma cópia antiga em cache de: %s. Um cache que o Spliteezy não consegue limpar (uma CDN ou o cache de página da sua hospedagem) está servindo a página como ela era antes da última alteração no teste, então o teste não está funcionando corretamente nela. Limpe esse cache uma vez; esta mensagem desaparece em até uma hora depois disso."
+
 #: src/Admin/AdminMenu.php:116
 msgid "Update now"
 msgstr "Atualizar agora"

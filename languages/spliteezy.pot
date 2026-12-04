@@ -70,6 +70,12 @@ msgstr ""
 msgid "A newer version of Spliteezy is available (v%s). Updating is recommended for the best tracking accuracy and performance."
 msgstr ""
 
+#. translators: %s: comma-separated list of page titles.
+#: src/Admin/AdminMenu.php:148
+#, php-format
+msgid "Visitors are still getting an older cached copy of: %s. A cache Spliteezy cannot clear (a CDN or your host's page cache) is serving the page as it was before the last test change, so the test is not running correctly there. Clear that cache once; this message goes away within an hour after you do."
+msgstr ""
+
 #: src/Admin/AdminMenu.php:116
 msgid "Update now"
 msgstr ""

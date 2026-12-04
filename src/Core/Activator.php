@@ -47,6 +47,8 @@ class Activator
     {
         flush_rewrite_rules();
         wp_clear_scheduled_hook('spliteezy_flush_event_buffer');
+        wp_clear_scheduled_hook('spliteezy_refresh_manifest');
+        wp_clear_scheduled_hook(DeliveryCheck::HOOK);
     }
 
     public static function uninstall(): void
@@ -54,6 +56,7 @@ class Activator
         delete_option('spliteezy_settings');
         delete_option('spliteezy_rocket_config_pending');
         delete_option('spliteezy_has_variants');
+        delete_option('spliteezy_delivery_check');
         EventBuffer::uninstall();
         delete_transient('spliteezy_manifest');
 

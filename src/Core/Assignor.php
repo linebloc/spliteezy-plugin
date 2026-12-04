@@ -74,6 +74,10 @@ class Assignor
             return;
         }
 
+        // Printed for every request, before any per-visitor decision, so a
+        // copy served by a cache can be told from the current page.
+        DeliveryCheck::mark($test);
+
         // Cache-safe delivery: embed variants, assign in the browser.
         if (CacheCompat::mode() === CacheCompat::MODE_CLIENT) {
             (new ClientRenderer($test, $post))->register();
@@ -147,6 +151,7 @@ class Assignor
         $param_index = VaryRenderer::bucket_from_param(count($variants));
 
         if ($param_index !== null) {
+            CacheCompat::protect_param_render();
             VaryRenderer::register_url_cleanup();
             $this->render_vary_index($test, $post, $variants, $param_index);
 
