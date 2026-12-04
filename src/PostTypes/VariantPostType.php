@@ -97,9 +97,71 @@ class VariantPostType
         update_option(self::MAINTENANCE_OPTION, self::MAINTENANCE_VERSION, true);
     }
 
+    /**
+     * Whether this site holds any variant post, as 'yes' or 'no'. Autoloaded:
+     * it is read on every query WordPress runs.
+     */
+    private const HAS_VARIANTS_OPTION = 'spliteezy_has_variants';
+
+    /**
+     * A site with no variants has nothing to hide, so its queries are left
+     * exactly as WordPress built them. The exclusion is a join against
+     * postmeta on every non-singular query — menus, widgets, product loops,
+     * admin lists — and most installs, most of the time, have no test at all.
+     */
+    public static function site_has_variants(): bool
+    {
+        $flag = get_option(self::HAS_VARIANTS_OPTION);
+
+        if ($flag === 'yes' || $flag === 'no') {
+            return $flag === 'yes';
+        }
+
+        return self::refresh_has_variants();
+    }
+
+    public static function refresh_has_variants(): bool
+    {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one indexed existence check, cached in the autoloaded option below.
+        $exists = (bool) $wpdb->get_var(
+            $wpdb->prepare("SELECT 1 FROM {$wpdb->postmeta} WHERE meta_key = %s LIMIT 1", '_spliteezy_variant')
+        );
+
+        update_option(self::HAS_VARIANTS_OPTION, $exists ? 'yes' : 'no', true);
+
+        return $exists;
+    }
+
+    /**
+     * Keeps the flag true to the database whichever way a variant appears or
+     * goes: the cloner, an importer, a duplicator, a bulk delete.
+     *
+     * @param  mixed  $meta_ids
+     * @param  mixed  $object_id
+     * @param  mixed  $meta_key
+     */
+    public static function track_variant_flag($meta_ids, $object_id, $meta_key): void
+    {
+        if ($meta_key !== '_spliteezy_variant') {
+            return;
+        }
+
+        if (current_action() === 'added_post_meta') {
+            update_option(self::HAS_VARIANTS_OPTION, 'yes', true);
+
+            return;
+        }
+
+        self::refresh_has_variants();
+    }
+
     public function register(): void
     {
         add_action('init', [self::class, 'maintain']);
+        add_action('added_post_meta', [self::class, 'track_variant_flag'], 10, 3);
+        add_action('deleted_post_meta', [self::class, 'track_variant_flag'], 10, 3);
         add_action('pre_get_posts', [$this, 'exclude_variants_from_queries']);
         add_action('template_redirect', [$this, 'redirect_variant_requests'], 0);
         add_filter('wp_robots', [$this, 'noindex_variants']);
@@ -114,6 +176,10 @@ class VariantPostType
     public function exclude_variants_from_queries(\WP_Query $query): void
     {
         if ($query->is_singular()) {
+            return;
+        }
+
+        if (! self::site_has_variants()) {
             return;
         }
 

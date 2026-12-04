@@ -4,8 +4,7 @@
  * Responsibilities:
  *  - Fire a page_view event on load.
  *  - Detect goal-page visits.
- *  - Track scroll depth (25 / 50 / 75 / 100%).
- *  - Track time on page (10s, 30s, 60s milestones).
+ *  - Track scroll-depth and time-on-page goals at each goal's own threshold.
  *  - Track element visibility (via IntersectionObserver).
  *  - Track clicks on configured CSS selectors.
  *  - Track video play (YouTube, Vimeo, HTML5 <video>).
@@ -207,55 +206,65 @@
   });
 
   // ── Scroll depth ───────────────────────────────────────────────────────────
+  //
+  // A goal fires at its own threshold, not at the next milestone above it —
+  // a 60% goal used to wait for the 75% milestone and under-count.
 
-  const scrollMilestones = [25, 50, 75, 100];
-  const scrollFired = new Set();
+  const scrollGoals = goals.filter(function (g) {
+    return g.type === 'scroll_depth' && Number(g.percent) > 0;
+  });
   const scrollGoalsFired = new Set();
+  let scrollTicking = false;
 
-  function onScroll() {
-    const scrolled = window.scrollY + window.innerHeight;
+  function checkScroll() {
+    scrollTicking = false;
+
     const total = document.documentElement.scrollHeight;
-    const pct = Math.round((scrolled / total) * 100);
+    if (!total) return;
 
-    scrollMilestones.forEach(function (milestone) {
-      if (pct >= milestone && !scrollFired.has(milestone)) {
-        scrollFired.add(milestone);
-        push('scroll', { percent: milestone });
+    const pct = Math.round(((window.scrollY + window.innerHeight) / total) * 100);
 
-        goals.forEach(function (goal) {
-          if (goal.type !== 'scroll_depth') return;
-          if (scrollGoalsFired.has(goal.id)) return;
-          // Fire when the user first reaches the goal's threshold.
-          if (goal.percent <= milestone) {
-            scrollGoalsFired.add(goal.id);
-            push('goal_page', { goal_id: goal.id, percent: goal.percent });
-          }
-        });
-      }
+    scrollGoals.forEach(function (goal) {
+      if (scrollGoalsFired.has(goal.id) || pct < Number(goal.percent)) return;
+      scrollGoalsFired.add(goal.id);
+      push('goal_page', { goal_id: goal.id, percent: goal.percent });
     });
+
+    if (scrollGoalsFired.size === scrollGoals.length) {
+      window.removeEventListener('scroll', onScroll);
+    }
   }
 
-  window.addEventListener('scroll', onScroll, { passive: true });
+  // One measurement per frame: reading scrollHeight on every scroll event
+  // forces a layout each time.
+  function onScroll() {
+    if (scrollTicking) return;
+    scrollTicking = true;
+    window.requestAnimationFrame(checkScroll);
+  }
+
+  // Nothing is measured, and nothing is sent, on a page with no scroll goal.
+  // The 25/50/75/100% milestones used to be reported for every visitor, but
+  // no report reads them — they were most of the requests the tracker made.
+  if (scrollGoals.length) {
+    window.addEventListener('scroll', onScroll, { passive: true });
+  }
 
   // ── Time on page ───────────────────────────────────────────────────────────
+  //
+  // Each goal gets its own timer. Goals used to ride on the 10/30/60s
+  // milestones, so a 45s goal fired at 60s and anything above 60s never
+  // fired at all.
 
-  const timeMilestones = [10, 30, 60];
-  const timeGoalsFired = new Set();
+  goals.forEach(function (goal) {
+    if (goal.type !== 'time_on_page') return;
 
-  timeMilestones.forEach(function (seconds) {
+    const seconds = Number(goal.seconds);
+    if (!(seconds > 0)) return;
+
     setTimeout(function () {
       if (document.visibilityState === 'hidden') return;
-      push('time_on_page', { seconds });
-
-      goals.forEach(function (goal) {
-        if (goal.type !== 'time_on_page') return;
-        if (timeGoalsFired.has(goal.id)) return;
-        // Fire when the user first reaches the goal's threshold.
-        if (goal.seconds <= seconds) {
-          timeGoalsFired.add(goal.id);
-          push('goal_page', { goal_id: goal.id, seconds: goal.seconds });
-        }
-      });
+      push('goal_page', { goal_id: goal.id, seconds: goal.seconds });
     }, seconds * 1000);
   });
 

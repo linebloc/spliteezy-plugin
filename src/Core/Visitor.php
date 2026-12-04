@@ -48,6 +48,12 @@ class Visitor
         $cursor = 0;
         $total = array_sum($weights);
 
+        // Guards the division below: a manifest with all-zero weights would
+        // otherwise be a fatal error on a visitor's page.
+        if ($total <= 0) {
+            return 0;
+        }
+
         foreach ($weights as $index => $weight) {
             $cursor += (int) round(($weight / $total) * 10000);
             if ($bucket < $cursor) {

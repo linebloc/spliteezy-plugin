@@ -126,7 +126,12 @@ class EventBuffer
             $params
         ));
 
-        self::prune();
+        // Occasionally rather than every time: pruning counts the whole
+        // table, and during an outage this runs on every tracker request.
+        // The cron drain prunes on each run regardless.
+        if (wp_rand(1, 50) === 1) {
+            self::prune();
+        }
     }
 
     /**

@@ -53,6 +53,7 @@ class Activator
     {
         delete_option('spliteezy_settings');
         delete_option('spliteezy_rocket_config_pending');
+        delete_option('spliteezy_has_variants');
         EventBuffer::uninstall();
         delete_transient('spliteezy_manifest');
 

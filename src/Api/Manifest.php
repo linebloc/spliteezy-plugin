@@ -27,13 +27,54 @@ class Manifest
     private const TTL_SECONDS = 300; // 5 minutes
 
     /**
+     * Held while one request refreshes the manifest, and left in place after
+     * a failed refresh so the next attempt waits instead of following straight
+     * behind it.
+     */
+    private const REFRESH_LOCK = 'spliteezy_manifest_refreshing';
+
+    private const REFRESH_LOCK_SECONDS = 30;
+
+    /** How long a failed refresh is left alone before the API is tried again. */
+    private const FAILURE_BACKOFF_SECONDS = 60;
+
+    /**
+     * The manifest resolved for this request. Three subsystems ask for it on
+     * a tested page, and a transient is two option reads on a site without a
+     * persistent object cache.
+     *
+     * @var array{0: array<string, mixed>|null}|null
+     */
+    private static ?array $resolved = null;
+
+    /**
      * Returns null only when the API has never been reachable. A transient
      * API failure falls back to the last successful fetch instead of
      * reporting "no active tests".
      *
+     * Only one request at a time pays for the refresh, and a failed refresh
+     * is not retried for a minute. The fetch runs inside a visitor's page
+     * load, so without that an unreachable API would add its full timeout to
+     * every page view on the site for as long as the outage lasted.
+     *
      * @return array<string, mixed>|null
      */
     public static function get(): ?array
+    {
+        if (self::$resolved !== null) {
+            return self::$resolved[0];
+        }
+
+        $manifest = self::resolve();
+        self::$resolved = [$manifest];
+
+        return $manifest;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function resolve(): ?array
     {
         $cached = get_transient(self::TRANSIENT_KEY);
 
@@ -41,17 +82,34 @@ class Manifest
             return $cached;
         }
 
+        if (get_transient(self::REFRESH_LOCK)) {
+            return self::last_good();
+        }
+
+        set_transient(self::REFRESH_LOCK, 1, self::REFRESH_LOCK_SECONDS);
+
         $manifest = (new Client)->get_manifest();
 
         if (is_array($manifest)) {
             set_transient(self::TRANSIENT_KEY, $manifest, self::TTL_SECONDS);
             update_option(self::LAST_GOOD_OPTION, $manifest, false);
+            delete_transient(self::REFRESH_LOCK);
             self::demote_variant_posts();
             self::purge_page_cache_if_changed($manifest);
 
             return $manifest;
         }
 
+        set_transient(self::REFRESH_LOCK, 1, self::FAILURE_BACKOFF_SECONDS);
+
+        return self::last_good();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function last_good(): ?array
+    {
         $last_good = get_option(self::LAST_GOOD_OPTION, null);
 
         return is_array($last_good) ? $last_good : null;
@@ -159,9 +217,16 @@ class Manifest
         ], false);
     }
 
+    /**
+     * Also clears the refresh lock, so an explicit flush — a test created or
+     * changed, the app's push — is honoured at once rather than waiting out a
+     * backoff.
+     */
     public static function flush(): void
     {
         delete_transient(self::TRANSIENT_KEY);
+        delete_transient(self::REFRESH_LOCK);
+        self::$resolved = null;
     }
 
     /**

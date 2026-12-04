@@ -29,6 +29,17 @@ class Tracker
         'data-no-optimize' => '1',
     ];
 
+    /** Set after a failed send; while it lasts, events go straight to the buffer. */
+    private const API_DOWN_TRANSIENT = 'spliteezy_api_down';
+
+    private const API_DOWN_SECONDS = 60;
+
+    /** The API accepts 50 events per call. */
+    private const API_BATCH_SIZE = 50;
+
+    /** The tracker flushes at 20; anything far beyond that is not a real page view. */
+    private const MAX_EVENTS_PER_REQUEST = 200;
+
     public function register(): void
     {
         add_action('wp_enqueue_scripts', [$this, 'enqueue']);
@@ -168,29 +179,54 @@ class Tracker
             return;
         }
 
-        $client = new Client;
-        $success = $client->send_events(array_values($clean_events));
+        $clean_events = array_slice(array_values($clean_events), 0, self::MAX_EVENTS_PER_REQUEST);
 
-        if ($success) {
-            // The API is answering again, so anything held back can go now.
-            if (EventBuffer::count() > 0) {
-                EventBuffer::flush();
-            }
-
-            wp_send_json_success();
+        // The API was unreachable moments ago. Each attempt holds a PHP
+        // worker for the length of the timeout, so on a busy site an outage
+        // would otherwise tie up the workers the site needs to serve pages.
+        if (get_transient(self::API_DOWN_TRANSIENT)) {
+            EventBuffer::store($clean_events);
+            wp_send_json_success(['buffered' => true]);
 
             return;
         }
 
-        // Kept rather than dropped: the visitor is already gone, and this is
-        // the only copy of what they did. A refusal the API meant — a rejected
-        // key, a malformed batch — is not queued, since retrying it forever
-        // would grow the queue without ever succeeding.
-        if ($client->last_failure_was_retryable()) {
-            EventBuffer::store(array_values($clean_events));
+        $client = new Client;
+
+        // The API takes at most this many per call.
+        foreach (array_chunk($clean_events, self::API_BATCH_SIZE) as $index => $batch) {
+            if ($client->send_events($batch)) {
+                continue;
+            }
+
+            // A refusal the API meant — a rejected key, a malformed batch —
+            // is not queued, since retrying it forever would grow the queue
+            // without ever succeeding. Answered with a 200 so the tracker
+            // does not resend what will only be refused again.
+            if (! $client->last_failure_was_retryable()) {
+                wp_send_json_error(['message' => 'API error']);
+
+                return;
+            }
+
+            // Kept rather than dropped: the visitor is already gone, and this
+            // is the only copy of what they did. Reported as a success,
+            // because it is one — the tracker resends anything it is told
+            // failed, and a resent batch is given new ids here, so it would
+            // be queued and counted a second time.
+            set_transient(self::API_DOWN_TRANSIENT, 1, self::API_DOWN_SECONDS);
+            EventBuffer::store(array_slice($clean_events, $index * self::API_BATCH_SIZE));
+            wp_send_json_success(['buffered' => true]);
+
+            return;
         }
 
-        wp_send_json_error(['message' => 'API error'], 502);
+        // The API is answering again, so anything held back can go now.
+        if (EventBuffer::count() > 0) {
+            EventBuffer::flush();
+        }
+
+        wp_send_json_success();
     }
 
     /**

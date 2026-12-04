@@ -35,8 +35,13 @@ class VariantCloner
         // Tried again in August 2026 and reverted — core's page lists do hide
         // a drafted variant now, but Elementor's do not go through them, and
         // that is what broke the first time.
+        // wp_insert_post() and add_post_meta() both strip one level of
+        // slashes from what they are given, so values read straight from the
+        // database must be slashed first. Without it every backslash in the
+        // copy is lost — which breaks page-builder JSON (Elementor's
+        // `_elementor_data`) and block attributes that carry escapes.
         $clone_id = wp_insert_post(
-            [
+            wp_slash([
                 'post_title' => $original->post_title,
                 'post_content' => $original->post_content,
                 'post_excerpt' => $original->post_excerpt,
@@ -46,7 +51,7 @@ class VariantCloner
                 'menu_order' => $original->menu_order,
                 'post_date' => $original->post_date,
                 'post_date_gmt' => $original->post_date_gmt,
-            ],
+            ]),
             true
         );
 
@@ -72,7 +77,7 @@ class VariantCloner
             }
 
             foreach ($values as $value) {
-                add_post_meta($clone_id, $key, maybe_unserialize($value));
+                add_post_meta($clone_id, $key, wp_slash(maybe_unserialize($value)));
             }
         }
 

@@ -213,8 +213,10 @@ class Client
         $status = (int) ($this->last_error['status'] ?? 0);
 
         // 0 means the request never reached the API at all — a network error or
-        // timeout, which is exactly the case worth holding on to.
-        return $status === 0 || $status >= 500;
+        // timeout, which is exactly the case worth holding on to. A 429 is the
+        // API asking for the same batch later: dropping it would lose events
+        // precisely when a site is at its busiest.
+        return $status === 0 || $status === 429 || $status >= 500;
     }
 
     /**

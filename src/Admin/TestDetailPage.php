@@ -321,11 +321,15 @@ class TestDetailPage
             wp_send_json_error(__('Original post not found.', 'spliteezy'));
         }
 
-        wp_update_post([
+        // Slashed because wp_update_post() strips one level: unslashed, every
+        // backslash in the winning content would be lost on the live page.
+        // The title goes too — it is part of what the variant's visitors saw.
+        wp_update_post(wp_slash([
             'ID' => $original_id,
+            'post_title' => $variant->post_title,
             'post_content' => $variant->post_content,
             'post_excerpt' => $variant->post_excerpt,
-        ]);
+        ]));
 
         // Copy all non-internal meta from the variant to the original, overwriting
         // any existing values so SEO fields (Yoast, RankMath, AIOSEO, etc.) are applied.
@@ -341,8 +345,11 @@ class TestDetailPage
 
             delete_post_meta($original_id, $key);
 
+            // Raw rows come back serialized and unslashed. Handing them over
+            // as they are would serialize arrays a second time and strip the
+            // backslashes out of page-builder JSON.
             foreach ($values as $value) {
-                add_post_meta($original_id, $key, $value);
+                add_post_meta($original_id, $key, wp_slash(maybe_unserialize($value)));
             }
         }
 
