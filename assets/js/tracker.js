@@ -283,6 +283,7 @@
 
     if (scrollGoalsFired.size === scrollGoals.length) {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
     }
   }
 
@@ -297,8 +298,20 @@
   // Nothing is measured, and nothing is sent, on a page with no scroll goal.
   // The 25/50/75/100% milestones used to be reported for every visitor, but
   // no report reads them — they were most of the requests the tracker made.
+  //
+  // The depth is also read once the page has loaded, and again when the
+  // window is resized: a page that fits on the screen never fires a scroll
+  // event, so a goal on it could not convert for anyone, although every
+  // visitor has seen all of it.
   if (scrollGoals.length) {
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    if (document.readyState === 'complete') {
+      onScroll();
+    } else {
+      window.addEventListener('load', onScroll, { once: true });
+    }
   }
 
   // ── Time on page ───────────────────────────────────────────────────────────

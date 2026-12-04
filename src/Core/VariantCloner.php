@@ -72,7 +72,8 @@ class VariantCloner
                 strpos($key, '_edit_') === 0 ||
                 (strpos($key, '_wp_') === 0 && $key !== '_wp_page_template') ||
                 strpos($key, '_spliteezy_') === 0 ||
-                BuilderCompat::is_generated_meta($key)
+                BuilderCompat::is_generated_meta($key) ||
+                WooCommerceCompat::is_live_state_meta($key)
             ) {
                 continue;
             }
@@ -87,6 +88,10 @@ class VariantCloner
         // WooCommerce query path.
         if ($original->post_type === 'product' && taxonomy_exists('product_visibility')) {
             wp_set_object_terms($clone_id, ['exclude-from-catalog', 'exclude-from-search'], 'product_visibility', false);
+        }
+
+        if ($original->post_type === 'product') {
+            WooCommerceCompat::clone_product_structure($original->ID, (int) $clone_id);
         }
 
         return $clone_id;

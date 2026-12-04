@@ -7,6 +7,7 @@ use Spliteezy\Api\Manifest;
 use Spliteezy\Core\BuilderCompat;
 use Spliteezy\Core\Options;
 use Spliteezy\Core\VariantCloner;
+use Spliteezy\Core\WooCommerceCompat;
 
 defined('ABSPATH') || exit;
 
@@ -340,7 +341,8 @@ class TestDetailPage
                 strpos($key, '_edit_') === 0 ||
                 (strpos($key, '_wp_') === 0 && $key !== '_wp_page_template') ||
                 strpos($key, '_spliteezy_') === 0 ||
-                BuilderCompat::is_generated_meta($key)
+                BuilderCompat::is_generated_meta($key) ||
+                WooCommerceCompat::is_live_state_meta($key)
             ) {
                 continue;
             }
@@ -354,6 +356,8 @@ class TestDetailPage
                 add_post_meta($original_id, $key, wp_slash(maybe_unserialize($value)));
             }
         }
+
+        WooCommerceCompat::apply_variation_prices($variant_post_id, $original_id);
 
         // The original's builder caches were built from the content it
         // just lost; left in place the live page keeps showing the old one.

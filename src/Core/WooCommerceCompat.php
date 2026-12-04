@@ -16,6 +16,31 @@ defined('ABSPATH') || exit;
  */
 class WooCommerceCompat
 {
+    /**
+     * What the store itself keeps up to date on a product. It belongs to the
+     * original alone: a variant's copy is frozen at the moment it was cloned,
+     * so serving or applying it would show a sold-out product as in stock and
+     * wind the sales count back.
+     */
+    private const LIVE_STATE_META = [
+        '_stock',
+        '_stock_status',
+        'total_sales',
+        '_wc_average_rating',
+        '_wc_review_count',
+        '_wc_rating_count',
+    ];
+
+    public static function is_live_state_meta(string $meta_key): bool
+    {
+        return in_array($meta_key, self::LIVE_STATE_META, true);
+    }
+
+    /**
+     * On a variant's variation: the original variation it was copied from.
+     */
+    private const SOURCE_VARIATION_KEY = '_spliteezy_source_variation_id';
+
     /** @var array<int, array{price: string, regular: string, sale: string}> */
     private array $overrides = [];
 
@@ -64,22 +89,36 @@ class WooCommerceCompat
                 continue;
             }
 
-            $prices = [
-                'price' => (string) get_post_meta($variant_pid, '_price', true),
-                'regular' => (string) get_post_meta($variant_pid, '_regular_price', true),
-                'sale' => (string) get_post_meta($variant_pid, '_sale_price', true),
-            ];
+            // A variable product is priced on its variations: each of the
+            // variant's variations stands in for the one it was copied from.
+            foreach (self::variation_map($variant_pid) as $source_id => $variation_id) {
+                $prices = $this->prices_of($variation_id);
 
-            if ($prices['price'] === '' && $prices['regular'] === '') {
-                continue;
+                if ($prices !== null) {
+                    $this->overrides[$source_id] = $prices;
+                }
             }
 
-            $this->overrides[$target] = $prices;
+            $prices = $this->prices_of($variant_pid);
+
+            if ($prices !== null) {
+                $this->overrides[$target] = $prices;
+            }
         }
 
         if (empty($this->overrides)) {
             return;
         }
+
+        add_filter('woocommerce_product_variation_get_price', [$this, 'filter_price'], 20, 2);
+        add_filter('woocommerce_product_variation_get_regular_price', [$this, 'filter_regular_price'], 20, 2);
+        add_filter('woocommerce_product_variation_get_sale_price', [$this, 'filter_sale_price'], 20, 2);
+        // The "from – to" range of a variable product is built from these,
+        // and cached under a hash that has to tell the two arms apart.
+        add_filter('woocommerce_variation_prices_price', [$this, 'filter_price'], 20, 2);
+        add_filter('woocommerce_variation_prices_regular_price', [$this, 'filter_regular_price'], 20, 2);
+        add_filter('woocommerce_variation_prices_sale_price', [$this, 'filter_sale_price'], 20, 2);
+        add_filter('woocommerce_get_variation_prices_hash', [$this, 'filter_prices_hash']);
 
         add_filter('woocommerce_product_get_price', [$this, 'filter_price'], 20, 2);
         add_filter('woocommerce_product_get_regular_price', [$this, 'filter_regular_price'], 20, 2);
@@ -123,6 +162,145 @@ class WooCommerceCompat
         $override = $this->overrides[$product->get_id()] ?? null;
 
         return $override !== null ? $override['sale'] : $price;
+    }
+
+    /**
+     * @param  mixed  $hash
+     * @return mixed
+     */
+    public function filter_prices_hash($hash)
+    {
+        if (is_array($hash)) {
+            $hash[] = 'spliteezy:'.md5((string) wp_json_encode($this->overrides));
+        }
+
+        return $hash;
+    }
+
+    /**
+     * @return array{price: string, regular: string, sale: string}|null
+     */
+    private function prices_of(int $post_id): ?array
+    {
+        $prices = [
+            'price' => (string) get_post_meta($post_id, '_price', true),
+            'regular' => (string) get_post_meta($post_id, '_regular_price', true),
+            'sale' => (string) get_post_meta($post_id, '_sale_price', true),
+        ];
+
+        return $prices['price'] === '' && $prices['regular'] === '' ? null : $prices;
+    }
+
+    /**
+     * The variations of a variant product, keyed by the original variation
+     * each one was copied from.
+     *
+     * @return array<int, int>
+     */
+    public static function variation_map(int $variant_product_id): array
+    {
+        $variation_ids = get_posts([
+            'post_type' => 'product_variation',
+            'post_parent' => $variant_product_id,
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'fields' => 'ids',
+            'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- variations of a hidden variant must be found regardless of catalog filters.
+        ]);
+
+        $map = [];
+
+        foreach ($variation_ids as $variation_id) {
+            $source_id = (int) get_post_meta($variation_id, self::SOURCE_VARIATION_KEY, true);
+
+            if ($source_id) {
+                $map[$source_id] = (int) $variation_id;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Gives a cloned product what the post copy leaves out: its product
+     * type, and for a variable product a copy of every variation.
+     *
+     * Without them the variant opened in the editor as a simple product
+     * with no variations, so nothing about its prices could be tested, and
+     * saving it there wrote simple-product prices over the copied ones.
+     */
+    public static function clone_product_structure(int $original_id, int $clone_id): void
+    {
+        if (! function_exists('wc_get_product') || ! taxonomy_exists('product_type')) {
+            return;
+        }
+
+        $types = wp_get_object_terms($original_id, 'product_type', ['fields' => 'slugs']);
+
+        if (is_array($types) && $types) {
+            wp_set_object_terms($clone_id, $types, 'product_type', false);
+        }
+
+        $original = wc_get_product($original_id);
+
+        if (! $original || ! $original->is_type('variable')) {
+            return;
+        }
+
+        foreach ($original->get_children() as $variation_id) {
+            $variation = wc_get_product($variation_id);
+
+            if (! $variation) {
+                continue;
+            }
+
+            $copy = clone $variation;
+            $copy->set_id(0);
+            $copy->set_parent_id($clone_id);
+            // SKUs are unique across the store, and orders are always placed
+            // against the original variation, which keeps its own.
+            $copy->set_sku('');
+            $copy->set_date_created(null);
+            $copy->save();
+
+            update_post_meta($copy->get_id(), self::SOURCE_VARIATION_KEY, $variation_id);
+        }
+
+        \WC_Product_Variable::sync($clone_id);
+    }
+
+    /**
+     * Carries a winning variant's variation prices over to the original's
+     * variations. Prices are the one thing about a variation its visitors
+     * were shown, so they are the one thing applied.
+     */
+    public static function apply_variation_prices(int $variant_product_id, int $original_id): void
+    {
+        if (! function_exists('wc_get_product')) {
+            return;
+        }
+
+        $map = self::variation_map($variant_product_id);
+
+        if (! $map) {
+            return;
+        }
+
+        foreach ($map as $source_id => $variation_id) {
+            $source = wc_get_product($source_id);
+            $variation = wc_get_product($variation_id);
+
+            if (! $source || ! $variation || (int) $source->get_parent_id() !== $original_id) {
+                continue;
+            }
+
+            $source->set_regular_price($variation->get_regular_price('edit'));
+            $source->set_sale_price($variation->get_sale_price('edit'));
+            $source->save();
+        }
+
+        \WC_Product_Variable::sync($original_id);
+        wc_delete_product_transients($original_id);
     }
 
     /**

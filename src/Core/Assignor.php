@@ -251,6 +251,11 @@ class Assignor
                 return $value;
             }
 
+            // Stock and sales figures are the store's, not the test's.
+            if (WooCommerceCompat::is_live_state_meta((string) $meta_key)) {
+                return $value;
+            }
+
             $builder_value = BuilderCompat::swapped_meta($variant_id, (string) $meta_key);
 
             if ($builder_value !== null) {
@@ -262,10 +267,22 @@ class Assignor
                 $original_meta = get_post_meta($original_id);
                 add_filter('get_post_metadata', $meta_filter, 10, 4);
 
-                return array_merge(
-                    is_array($original_meta) ? $original_meta : [],
-                    get_post_meta($variant_id)
-                );
+                $original_meta = is_array($original_meta) ? $original_meta : [];
+                $merged = array_merge($original_meta, get_post_meta($variant_id));
+
+                foreach ($merged as $key => $unused) {
+                    if (! WooCommerceCompat::is_live_state_meta((string) $key)) {
+                        continue;
+                    }
+
+                    if (array_key_exists($key, $original_meta)) {
+                        $merged[$key] = $original_meta[$key];
+                    } else {
+                        unset($merged[$key]);
+                    }
+                }
+
+                return $merged;
             }
 
             // Always the list form: core unwraps a filtered value itself
