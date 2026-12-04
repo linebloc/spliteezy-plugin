@@ -3,6 +3,7 @@
 namespace Spliteezy\Core;
 
 use Spliteezy\Api\Manifest;
+use Spliteezy\PostTypes\VariantPostType;
 
 defined('ABSPATH') || exit;
 
@@ -77,7 +78,8 @@ class WooCommerceCompat
             }
 
             $variants = is_array($test['variants'] ?? null) ? $test['variants'] : [];
-            $index = $this->assigned_index((string) $test['id'], $variants);
+            $index = $this->index_from_url($target, count($variants))
+                ?? $this->assigned_index((string) $test['id'], $variants);
 
             if (! $index) {
                 continue;
@@ -85,7 +87,10 @@ class WooCommerceCompat
 
             $variant_pid = (int) ($variants[$index]['post_id'] ?? 0);
 
-            if (! $variant_pid) {
+            // Prices follow the page: only the test the product page itself
+            // runs, and only a variant it would actually serve. Otherwise a
+            // visitor could read the control's page at a variant's price.
+            if (! $variant_pid || ! $this->is_served($test, $target, $variant_pid)) {
                 continue;
             }
 
@@ -301,6 +306,46 @@ class WooCommerceCompat
 
         \WC_Product_Variable::sync($original_id);
         wc_delete_product_transients($original_id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $test
+     */
+    private function is_served(array $test, int $target, int $variant_pid): bool
+    {
+        $page_test = Manifest::find_test_for_post($target, 'product');
+
+        if ($page_test === null || ($page_test['id'] ?? null) !== $test['id']) {
+            return false;
+        }
+
+        return in_array(get_post_status($variant_pid), VariantPostType::SERVEABLE_STATUSES, true);
+    }
+
+    /**
+     * In cache-per-variant delivery the product's own URL says which variant
+     * it renders (`?eezy_v=N`), and that copy is cached for everyone sent to
+     * it. Its prices have to follow the URL too: priced from the cookie of
+     * whoever happened to request it first, the cached variant copy could
+     * carry the control's price.
+     */
+    private function index_from_url(int $target, int $variant_count): ?int
+    {
+        if (CacheCompat::mode() !== CacheCompat::MODE_VARY) {
+            return null;
+        }
+
+        $index = VaryRenderer::bucket_from_param($variant_count);
+
+        if ($index === null) {
+            return null;
+        }
+
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared as a path only, never stored or output.
+        $request_path = (string) wp_parse_url(wp_unslash($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+        $target_path = (string) wp_parse_url((string) get_permalink($target), PHP_URL_PATH);
+
+        return untrailingslashit($request_path) === untrailingslashit($target_path) ? $index : null;
     }
 
     /**

@@ -1567,3 +1567,7 @@ msgstr ""
 #: assets/js/dashboard.js:49
 msgid "Counts a conversion when a visitor who saw this test places a WooCommerce order. For a product test, only orders containing that product count. Recorded on your server, so it works with any payment gateway and needs no thank-you page."
 msgstr ""
+
+#: src/Admin/CreateTestPage.php
+msgid "This page already has a running test. End it before starting another one."
+msgstr ""

@@ -137,6 +137,12 @@ class CreateTestPage
             $start_mode = 'draft';
         }
 
+        // One running test per page: with two, the page serves one test's
+        // variant while goals and prices follow the other's assignment.
+        if (Manifest::find_test_for_post($post_id, (string) get_post_type($post_id)) !== null) {
+            wp_send_json_error(__('This page already has a running test. End it before starting another one.', 'spliteezy'));
+        }
+
         $clone_id = VariantCloner::clone($post_id);
         if (is_wp_error($clone_id)) {
             wp_send_json_error($clone_id->get_error_message());

@@ -21,7 +21,7 @@ Spliteezy works differently:
 * **Server-side assignment** — the variant is chosen in PHP, before `wp_head`, so the correct version is served from the very first byte.
 * **Same URL for every variant** — no duplicate pages, no SEO risk, no broken links when a test ends.
 * **No flicker** — visitors always see exactly one version of the page.
-* **Any page builder** — variants are real WordPress posts, editable with Gutenberg, Elementor, Divi, Bricks, or the Classic Editor.
+* **Any page builder** — variants are real WordPress posts, editable with Gutenberg, Elementor, Beaver Builder, SiteOrigin, Divi, Bricks, or the Classic Editor.
 * **Built for caching** — choose how tests and your page cache work together: exclude tested pages from cache, keep one cached copy per variant, or embed variants in a single cacheable page. Affected pages are purged automatically when tests change.
 * **Lightweight tracker** — a small vanilla JS file (no framework, no jQuery) tracks page views, clicks, scroll depth, time on page, form submissions, and video plays. Events are proxied through WordPress admin-ajax so the API key never touches the browser, and it's stored encrypted in your WordPress database.
 
@@ -191,6 +191,10 @@ A big one. Mostly about trusting the number on the screen.
 * "95% confident" now means what you always assumed it meant — the chance this variant is genuinely ahead. Same number in the plugin, the test list and your dashboard.
 * A test the original wins is now a real result, not a shrug. Knowing a change would have cost you conversions is worth as much as finding one that gains.
 * The test page shows how far along a test is, and why we're sitting on a winner when one is close.
+* WooCommerce orders can be the goal. A purchase is recorded on your server when the order is placed, with its value, and credited to the version that visitor actually saw.
+* Variable products can be price-tested: each variation gets its own price per variant, in the shop, the cart and the order.
+* Your consent banner is respected. With a plugin that supports the WP Consent API, visitors who haven't accepted statistics see the original page and aren't tracked.
+* "A/B test this page" now sits where you already are: the pages list, the admin bar and the editor sidebar.
 
 **Nicer**
 
@@ -198,12 +202,21 @@ A big one. Mostly about trusting the number on the screen.
 * Charts also got hover tooltips, because squinting is not a feature.
 * Quiet pages now get told to test bolder changes — at low traffic, small tweaks never show up clearly.
 * The dashboard loads in shape: the layout arrives first, then the numbers land in it.
+* Tests start and stop promptly on cached sites, and you get a warning if a page cache keeps serving an old copy of a tested page.
+* Picking a product (or any other post type) for a test switches that post type on for you.
+* If Spliteezy is slow or down, your pages no longer wait on it.
 
 **Fixed**
 
 * Variant pages were published while a test ran, giving each one a public URL that search engines could index. They now stay unpublished for life — your test is unaffected, and existing variants convert automatically when you update.
 * The progress notice could sail past its target and keep counting, like a progress bar reaching 118%.
 * A crash on sites still running PHP 7.4.
+* Elementor variants could lose their content or wear the other version's colours, and applying a winner could leave the old design live.
+* Beaver Builder and SiteOrigin variants could render as an empty page.
+* Scroll goals never converted on pages short enough to fit on the screen.
+* "Page reached" goals pointing at another page never converted.
+* Visitors in a product variant could be shown stock levels from the day the test was created.
+* Tests on sites using Breeze never ran once the page had been cached.
 
 = 0.10.2 =
 * Initial release.
@@ -211,4 +224,4 @@ A big one. Mostly about trusting the number on the screen.
 == Upgrade Notice ==
 
 = 0.11.0 =
-Results now survive our outages, confidence finally means one thing everywhere, and variant pages no longer get a public URL of their own. Worth the click.
+Results now survive our outages, confidence finally means one thing everywhere, WooCommerce orders can be the goal, and page-builder variants render as designed. Worth the click.

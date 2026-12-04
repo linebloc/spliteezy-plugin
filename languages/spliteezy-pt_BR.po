@@ -1569,3 +1569,7 @@ msgstr "Faz um pedido no WooCommerce"
 #: assets/js/dashboard.js:49
 msgid "Counts a conversion when a visitor who saw this test places a WooCommerce order. For a product test, only orders containing that product count. Recorded on your server, so it works with any payment gateway and needs no thank-you page."
 msgstr "Conta uma conversão quando um visitante que viu este teste faz um pedido no WooCommerce. Em um teste de produto, só contam os pedidos que contêm esse produto. É registrada no seu servidor, então funciona com qualquer gateway de pagamento e dispensa página de agradecimento."
+
+#: src/Admin/CreateTestPage.php
+msgid "This page already has a running test. End it before starting another one."
+msgstr "Esta página já tem um teste em andamento. Encerre-o antes de iniciar outro."
