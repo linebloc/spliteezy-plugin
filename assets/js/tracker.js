@@ -86,11 +86,62 @@
     return id;
   }
 
+  // ── Consent ────────────────────────────────────────────────────────────────
+  //
+  // Same check as Consent::js_function() on the PHP side — keep the two in
+  // step. cfg.consent is null when the site has no WP Consent API, and then
+  // nothing is gated.
+
+  function eezyConsent(c) {
+    if (!c) return true;
+    try {
+      const m = eezyGetCookie(c.prefix + '_' + c.category);
+      if (m !== null) return m === 'allow';
+      const type = window.wp_consent_type || c.type || '';
+      return !type || type.indexOf('optout') !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ── Exposure memory ────────────────────────────────────────────────────────
+  //
+  // Records which variant of which test this visitor was actually served, so
+  // a conversion that happens on the server later (a WooCommerce order) can be
+  // credited to the right arm — and only for tests the visitor really saw.
+  // Format: testId.variantId entries joined by "_", newest last, capped.
+
+  // The name and cap live inside the function on purpose: boot() runs
+  // further up, before any const declared at this level is initialised.
+  function eezyRememberExposure(ctx) {
+    const EXPOSURE_COOKIE = 'spliteezy_exp';
+    const EXPOSURE_MAX = 8;
+
+    if (!ctx.test_id || !ctx.variant_id) return;
+
+    const uuid = /^[a-f0-9-]{36}$/i;
+    if (!uuid.test(ctx.test_id) || !uuid.test(ctx.variant_id)) return;
+
+    const entries = (eezyGetCookie(EXPOSURE_COOKIE) || '').split('_').filter(function (entry) {
+      return entry && entry.split('.')[0] !== ctx.test_id;
+    });
+    entries.push(ctx.test_id + '.' + ctx.variant_id);
+
+    document.cookie = EXPOSURE_COOKIE + '=' + entries.slice(-EXPOSURE_MAX).join('_') +
+      '; path=/; max-age=2592000; samesite=lax' + (location.protocol === 'https:' ? '; secure' : '');
+  }
+
   function boot(ctx) {
+
+  // No consent: no cookie, no events. Tracking starts on the next page load
+  // after the visitor accepts.
+  if (!eezyConsent(cfg.consent)) return;
 
   if (!ctx.visitor_id) {
     ctx.visitor_id = eezyVisitorId();
   }
+
+  eezyRememberExposure(ctx);
 
   // ── Event queue ────────────────────────────────────────────────────────────
 

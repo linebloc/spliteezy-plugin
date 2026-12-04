@@ -150,11 +150,14 @@ class VaryRenderer
             'path' => $this->cookie_path(),
             'weights' => $weights,
             'secure' => is_ssl(),
+            'consent' => Consent::js_config(),
         ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
         $runtime = <<<'JS'
 (function (cfg) {
   'use strict';
+
+  __EEZY_CONSENT_FN__
 
   var cloakEl = null;
 
@@ -238,6 +241,12 @@ class VaryRenderer
       return;
     }
 
+    // No consent: stay on the original and set no cookie. Checked before
+    // the loop guard below, which would otherwise write one.
+    if (!eezyConsent(cfg.consent)) {
+      return;
+    }
+
     if (/[?&]eezy_v=/.test(location.search)) {
       setCookie(cfg.cookie, '0', 3600);
       return;
@@ -272,6 +281,6 @@ class VaryRenderer
 })(__EEZY_CFG__);
 JS;
 
-        return str_replace('__EEZY_CFG__', (string) $config, $runtime);
+        return str_replace(['__EEZY_CONSENT_FN__', '__EEZY_CFG__'], [Consent::js_function(), (string) $config], $runtime);
     }
 }

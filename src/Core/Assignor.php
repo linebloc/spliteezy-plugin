@@ -100,6 +100,11 @@ class Assignor
             return;
         }
 
+        // No consent: the original page, no visitor cookie, no tracker.
+        if (! Consent::allowed()) {
+            return;
+        }
+
         $this->active_test = $test;
         $this->assigned_index = Visitor::assign_variant((string) $test['id'], $weights);
 

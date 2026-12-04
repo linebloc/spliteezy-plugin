@@ -256,6 +256,30 @@ class Manifest
     }
 
     /**
+     * The active test targeting a post, from locally-held manifest data
+     * only. For admin surfaces that render on every list row or page load
+     * and must never wait on, or trigger, an API call.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function local_active_test_for_post(int $post_id): ?array
+    {
+        $manifest = get_transient(self::TRANSIENT_KEY);
+
+        if (! is_array($manifest)) {
+            $manifest = get_option(self::LAST_GOOD_OPTION, null);
+        }
+
+        foreach (is_array($manifest) ? ($manifest['tests'] ?? []) : [] as $test) {
+            if (($test['status'] ?? null) === 'active' && (int) ($test['target_post_id'] ?? 0) === $post_id) {
+                return $test;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Register the REST endpoint that allows the Spliteezy app to push
      * an instant cache invalidation whenever plan overrides change.
      *

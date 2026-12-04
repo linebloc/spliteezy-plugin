@@ -1,4 +1,5 @@
 <?php
+use Spliteezy\Admin\TestShortcuts;
 use Spliteezy\Api\Manifest;
 use Spliteezy\Core\Options;
 
@@ -195,6 +196,8 @@ wp_localize_script(
         'site_url' => home_url(),
         'version' => SPLITEEZY_VERSION,
         'post_types' => $spliteezy_post_types,
+        'woocommerce' => class_exists('WooCommerce'),
+        'preselect_post' => TestShortcuts::preselected_post(),
         'plan' => [
             'name' => $spliteezy_plan['name'] ?? 'free',
             'tests_used' => (int) ($spliteezy_plan['tests_used'] ?? 0),
@@ -207,6 +210,7 @@ wp_localize_script(
             'goal_element_view' => $spliteezy_bool('goal_element_view'),
             'goal_video_play' => $spliteezy_bool('goal_video_play'),
             'goal_form_submission' => $spliteezy_bool('goal_form_submission'),
+            'goal_purchase' => $spliteezy_bool('goal_purchase'),
             'goal_external_event' => $spliteezy_bool('goal_external_event'),
             'goal_engagement' => $spliteezy_bool('goal_engagement'),
             'feature_min_plans' => $spliteezy_plan['feature_min_plans'] ?? [],

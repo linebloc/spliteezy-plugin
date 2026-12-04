@@ -8,10 +8,12 @@ use Spliteezy\Admin\CreateTestPage;
 use Spliteezy\Admin\SettingsPage;
 use Spliteezy\Admin\TestDetailPage;
 use Spliteezy\Admin\TestListPage;
+use Spliteezy\Admin\TestShortcuts;
 use Spliteezy\Admin\VariantsPage;
 use Spliteezy\Api\Manifest;
 use Spliteezy\PostTypes\VariantPostType;
 use Spliteezy\Tracking\EventBuffer;
+use Spliteezy\Tracking\PurchaseTracker;
 use Spliteezy\Tracking\Tracker;
 
 defined('ABSPATH') || exit;
@@ -90,6 +92,10 @@ final class Plugin
             (new VariantsPage)->register();
         }
 
+        // "Test this page" entry points — the admin bar one also shows on
+        // the front end, so this is not admin-only.
+        (new TestShortcuts)->register();
+
         // Front-end assignment — must run before template_redirect.
         (new Assignor)->register();
 
@@ -98,5 +104,11 @@ final class Plugin
 
         // Tracker script injection.
         (new Tracker)->register();
+
+        // WooCommerce orders as conversions for purchase goals.
+        (new PurchaseTracker)->register();
+
+        // Visitor consent via the WP Consent API.
+        Consent::register();
     }
 }

@@ -33,6 +33,7 @@ Spliteezy works differently:
 * **Time on page** — fire at 10s, 30s, or 60s milestones.
 * **Element view** — fire when a specific element scrolls into the viewport (IntersectionObserver).
 * **Form submission** — track any form (Contact Form 7, WPForms, Gravity Forms, native HTML).
+* **Purchase** — count a WooCommerce order as the conversion. Recorded on your server when the order is placed, so it works with any payment gateway and needs no thank-you page.
 * **Video play** — track first play of YouTube, Vimeo, or HTML5 video.
 * **External event** — fire a conversion from GA4, GTM, Meta Pixel, or any custom JavaScript via `window.Spliteezy.trackEvent()`.
 
@@ -115,6 +116,7 @@ This plugin connects to the **Spliteezy** hosted service at https://spliteezy.co
 * The current page URL.
 * Test and variant identifiers.
 * Behavioral events: page view, goal page reached, click, scroll depth, time on page, element view, form submission, video play.
+* For tests with a Purchase goal on a WooCommerce store: that an order was placed, its value, and its currency. No order number, product names, customer details, or payment information.
 
 No IP addresses, names, email addresses, or other personally identifying information are transmitted from the plugin to the Spliteezy API.
 
@@ -141,6 +143,8 @@ When a visitor arrives on a page with an active A/B test, Spliteezy sets a first
 
 The cookie is used solely to assign the same visitor to the same variant on repeat visits (stable assignment).
 
+A second first-party cookie named `spliteezy_exp` remembers which tests the visitor has seen and which version of each they were shown (test and variant identifiers only). It is what lets a later WooCommerce order be credited to the right version. It follows the same `SameSite`/`Secure` rules and expires after 30 days.
+
 In the "Cache per variant" delivery mode, one additional first-party cookie per active test (named `eezy_v_` followed by the test ID, scoped to the tested page's path) remembers the visitor's assigned variant. It contains only a variant number, follows the same `SameSite`/`Secure` rules, and expires after 1 year.
 
 = Data sent to spliteezy.com =
@@ -151,6 +155,7 @@ The following data is sent to the Spliteezy API (https://spliteezy.com):
 * The URL of the current page.
 * The active test ID and the assigned variant ID.
 * Behavioral events: page view, goal-page reached, click, scroll depth, time on page, element in viewport, form submission, video play.
+* For tests with a Purchase goal: that a WooCommerce order was placed, its value, and its currency.
 
 No IP addresses, names, email addresses, or other personally identifying information are included in these transmissions.
 
@@ -161,7 +166,7 @@ If the Spliteezy API cannot be reached, the events listed above are held in a ta
 = Responsibility of website owners =
 
 If your visitors are located in the EU or other regions governed by privacy regulations (GDPR, ePrivacy, CCPA, LGPD, etc.) you are responsible for disclosing this data collection in your website's Privacy Policy and, where applicable, obtaining visitor consent before Spliteezy runs.
-Spliteezy does not provide a built-in consent mechanism — use a consent management tool to conditionally load the plugin based on visitor consent if required.
+Spliteezy does not show a consent banner of its own, but it respects the one you already have. If your consent plugin supports the WP Consent API (Complianz, CookieYes, Cookiebot and others do), Spliteezy waits for the visitor to accept the "statistics" category: until then they see the original page, no Spliteezy cookie is set, and nothing is tracked. Developers can change the category with the `spliteezy_consent_category` filter. If your consent tool does not support the WP Consent API, use it to conditionally load the plugin instead.
 
 == Screenshots ==
 

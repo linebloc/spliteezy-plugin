@@ -109,6 +109,7 @@ class ClientRenderer
             'variants' => $config_variants,
             'cookie' => 'spliteezy_vid',
             'secure' => is_ssl(),
+            'consent' => Consent::js_config(),
         ];
 
         return '<div data-eezy-test="'.esc_attr($test_id).'" data-eezy-config="'.esc_attr((string) wp_json_encode($config)).'" data-eezy-cloak>'.$content.'</div>'
@@ -182,9 +183,11 @@ class ClientRenderer
      */
     private function resolver_runtime_js(): string
     {
-        return <<<'JS'
+        return str_replace('__EEZY_CONSENT_FN__', Consent::js_function(), <<<'JS'
 (function () {
   'use strict';
+
+  __EEZY_CONSENT_FN__
 
   function crc32(str) {
     var c, crc = 0xFFFFFFFF;
@@ -262,6 +265,10 @@ class ClientRenderer
       return;
     }
 
+    // No consent: leave the original in place, set no cookie, and announce
+    // no assignment — the tracker only starts once one is announced.
+    if (!eezyConsent(cfg.consent)) return;
+
     var visitor = visitorId(cfg.cookie, cfg.secure);
     var weights = cfg.variants.map(function (v) { return v.weight; });
     var index = pickIndex(visitor, cfg.test_id, weights);
@@ -306,6 +313,6 @@ class ClientRenderer
   // Failsafe: never leave the page hidden.
   setTimeout(uncloak, 2500);
 })();
-JS;
+JS);
     }
 }

@@ -19,6 +19,8 @@ const GOAL_LABELS = {
   time_on_page:   () => __('Time on page', 'spliteezy'),
   element_view:   () => __('Element view', 'spliteezy'),
   video_play:     () => __('Video playback', 'spliteezy'),
+  form_submission: () => __('Form submission', 'spliteezy'),
+  purchase:       () => __('Purchase', 'spliteezy'),
   external_event: () => __('External event', 'spliteezy'),
   engagement:     () => __('Engagement', 'spliteezy'),
 };

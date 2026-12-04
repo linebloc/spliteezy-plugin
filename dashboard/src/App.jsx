@@ -10,7 +10,9 @@ function getTestIdFromUrl() {
 
 export default function App({ config }) {
   const [activeTestId,    setActiveTestId]    = useState(getTestIdFromUrl);
-  const [creating,        setCreating]        = useState(false);
+  // "A/B test this page" links land here with the page already chosen.
+  const [preselectedPost, setPreselectedPost] = useState(config.preselect_post || null);
+  const [creating,        setCreating]        = useState(Boolean(config.preselect_post));
   const [connectionError, setConnectionError] = useState(null);
   // config.plan is a snapshot from page load; TestList keeps it current.
   const [livePlan, setLivePlan] = useState(config.plan);
@@ -37,12 +39,16 @@ export default function App({ config }) {
   function goBack() {
     const url = new URL(window.location.href);
     url.searchParams.delete('test');
+    url.searchParams.delete('spliteezy_new');
+    url.searchParams.delete('_wpnonce');
+    setPreselectedPost(null);
     history.pushState({}, '', url);
     setActiveTestId(null);
     setCreating(false);
   }
 
   function startCreate() {
+    setPreselectedPost(null);
     setCreating(true);
     setActiveTestId(null);
   }
@@ -58,7 +64,7 @@ export default function App({ config }) {
       )}
 
       {creating ? (
-        <TestCreate config={createConfig} onBack={goBack} onOpenTest={openTest} />
+        <TestCreate config={createConfig} onBack={goBack} onOpenTest={openTest} initialPost={preselectedPost} />
       ) : activeTestId ? (
         <TestDetail config={config} testId={activeTestId} onBack={goBack} onError={setConnectionError} onOpenTest={openTest} />
       ) : (
