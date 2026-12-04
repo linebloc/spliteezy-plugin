@@ -130,16 +130,27 @@ class ClientRenderer
             return null;
         }
 
-        global $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- $post is temporarily repointed so implicit-current-post lookups resolve against the variant; restored before returning.
+        global $post, $wp_query, $wp_the_query; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the current post is temporarily repointed so implicit-current-post lookups resolve against the variant; restored before returning.
         $original_global_post = $post;
+        $original_query_post = $wp_query->post ?? null;
+        $original_main_query_post = $wp_the_query->post ?? null;
 
         self::$rendering_variant = true;
         $post = $variant_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- blocks reading the implicit current post must resolve against the variant; restored below.
+        // Builders that render from their own stored layout (Beaver Builder)
+        // take the current post from the main query, not from $post — left
+        // alone they would render the control's layout into the variant.
+        $wp_query->post = $variant_post;
+        $wp_the_query->post = $variant_post;
         setup_postdata($variant_post);
+        $release_builders = BuilderCompat::during_embedded_render($variant_post->ID);
 
         $html = (string) apply_filters('the_content', $variant_post->post_content); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 'the_content' is WordPress core's filter; the variant must render through the standard content pipeline.
 
+        $release_builders();
         $post = $original_global_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restores the original global.
+        $wp_query->post = $original_query_post;
+        $wp_the_query->post = $original_main_query_post;
         setup_postdata($original_global_post);
         self::$rendering_variant = false;
 

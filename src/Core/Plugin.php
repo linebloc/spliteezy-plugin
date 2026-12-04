@@ -98,6 +98,7 @@ final class Plugin
 
         // Front-end assignment — must run before template_redirect.
         (new Assignor)->register();
+        BuilderCompat::register();
 
         // WooCommerce price overrides for visitors assigned to a variant.
         (new WooCommerceCompat)->register();

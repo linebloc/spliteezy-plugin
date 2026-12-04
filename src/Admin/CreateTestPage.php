@@ -185,6 +185,16 @@ class CreateTestPage
         // ajax_get_test() lazily syncs to the real API status when the dashboard opens.
         update_post_meta($clone_id, '_spliteezy_test_status', 'draft');
 
+        // Choosing a post for a test is the opt-in for its type. Left to the
+        // settings screen, a test on a type that is off there (products, by
+        // default) is created fine and then never runs, with nothing to say why.
+        $enabled_types = Options::enabled_post_types();
+
+        if (! in_array($post_type, $enabled_types, true)) {
+            $enabled_types[] = $post_type;
+            Options::update(['enabled_post_types' => $enabled_types]);
+        }
+
         Manifest::flush();
 
         wp_send_json_success([

@@ -4,6 +4,7 @@ namespace Spliteezy\Admin;
 
 use Spliteezy\Api\Client;
 use Spliteezy\Api\Manifest;
+use Spliteezy\Core\BuilderCompat;
 use Spliteezy\Core\Options;
 use Spliteezy\Core\VariantCloner;
 
@@ -337,8 +338,9 @@ class TestDetailPage
         foreach ($meta as $key => $values) {
             if (
                 strpos($key, '_edit_') === 0 ||
-                strpos($key, '_wp_') === 0 ||
-                strpos($key, '_spliteezy_') === 0
+                (strpos($key, '_wp_') === 0 && $key !== '_wp_page_template') ||
+                strpos($key, '_spliteezy_') === 0 ||
+                BuilderCompat::is_generated_meta($key)
             ) {
                 continue;
             }
@@ -352,6 +354,10 @@ class TestDetailPage
                 add_post_meta($original_id, $key, wp_slash(maybe_unserialize($value)));
             }
         }
+
+        // The original's builder caches were built from the content it
+        // just lost; left in place the live page keeps showing the old one.
+        BuilderCompat::forget_generated_output($original_id);
 
         wp_trash_post($variant_post_id);
         Manifest::flush();

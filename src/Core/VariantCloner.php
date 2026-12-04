@@ -70,8 +70,9 @@ class VariantCloner
         foreach ($meta as $key => $values) {
             if (
                 strpos($key, '_edit_') === 0 ||
-                strpos($key, '_wp_') === 0 ||
-                strpos($key, '_spliteezy_') === 0
+                (strpos($key, '_wp_') === 0 && $key !== '_wp_page_template') ||
+                strpos($key, '_spliteezy_') === 0 ||
+                BuilderCompat::is_generated_meta($key)
             ) {
                 continue;
             }

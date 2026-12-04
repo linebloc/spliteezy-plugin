@@ -243,16 +243,18 @@ class Assignor
         // variant has its own value (covers SEO plugins, ACF, etc.).
         // Keyless reads (get_post_meta with no key — WooCommerce product
         // data, ACF get_fields) receive the merged set with variant values
-        // winning. Elementor's element cache holds the original's rendered
-        // HTML, so it must always miss while the swap is active.
+        // winning. Builder caches generated for the original are answered
+        // by BuilderCompat so they never describe the wrong arm.
         $meta_filter = null;
         $meta_filter = static function ($value, $post_id, $meta_key, $single) use (&$meta_filter, $original_id, $variant_id) {
             if ($post_id !== $original_id || strpos($meta_key, '_edit_') === 0) {
                 return $value;
             }
 
-            if ($meta_key === '_elementor_element_cache') {
-                return false;
+            $builder_value = BuilderCompat::swapped_meta($variant_id, (string) $meta_key);
+
+            if ($builder_value !== null) {
+                return $builder_value;
             }
 
             if ($meta_key === '') {
@@ -266,8 +268,11 @@ class Assignor
                 );
             }
 
+            // Always the list form: core unwraps a filtered value itself
+            // when $single is set, so returning an already-single array
+            // value (page-builder layouts, ACF repeaters) would lose it.
             if (metadata_exists('post', $variant_id, $meta_key)) {
-                return get_post_meta($variant_id, $meta_key, $single);
+                return get_post_meta($variant_id, $meta_key, false);
             }
 
             return $value;
@@ -275,17 +280,7 @@ class Assignor
 
         add_filter('get_post_metadata', $meta_filter, 10, 4);
 
-        // Never let the variant's render be cached under the original.
-        $cache_write_guard = static function ($check, $object_id, $meta_key) use ($original_id) {
-            if ($object_id === $original_id && $meta_key === '_elementor_element_cache') {
-                return false;
-            }
-
-            return $check;
-        };
-
-        add_filter('update_post_metadata', $cache_write_guard, 10, 3);
-        add_filter('add_post_metadata', $cache_write_guard, 10, 3);
+        BuilderCompat::during_swap($original_id, $variant_id);
     }
 
     /**
