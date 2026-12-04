@@ -383,15 +383,21 @@ class Client
     /**
      * Disable SSL verification for local development endpoints.
      * .test / localhost / 127.0.0.1 use self-signed certs that PHP rejects.
+     *
+     * The host must BE a local name or END in a local TLD. A substring match
+     * would also switch verification off for a public host that merely
+     * contains one, such as "api.testing.example.com" or "localhost.example.com".
      */
     public static function should_verify_ssl(string $url): bool
     {
-        $host = wp_parse_url($url, PHP_URL_HOST) ?? '';
+        $host = strtolower(trim((string) wp_parse_url($url, PHP_URL_HOST), '[]'));
 
-        $local_patterns = ['.test', '.local', '.localhost', 'localhost', '127.0.0.1', '::1'];
+        if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+            return false;
+        }
 
-        foreach ($local_patterns as $pattern) {
-            if (str_contains($host, $pattern)) {
+        foreach (['.test', '.local', '.localhost'] as $suffix) {
+            if (substr($host, -strlen($suffix)) === $suffix) {
                 return false;
             }
         }
